@@ -17,6 +17,7 @@ confirmation before removing anyone.
 | `members all` | Print current group members for copying into a Telegram message | None |
 | `poll check` | Report options with at least the minimum vote count | Only with `--send-to-user USER` and matching options |
 | `poll check-payments` | Compare selected poll options’ voters with message authors and mentions in a forum topic | None |
+| `poll list-voters` | Print usernames of all poll voters | None |
 | `poll list-without-answer` | List poll participants who did not select one exact answer | None |
 | `poll list-non-voters` | Export current group members who did not vote in a closed poll | Local JSON only |
 | `poll remove-non-voters` | Recheck an export and optionally remove eligible members | Only with `--execute` and typed confirmation |
@@ -194,6 +195,17 @@ Example hourly cron entry (replace the script path and poll URL):
 ```
 
 This example does not install a cron job.
+
+## List poll voter usernames
+
+```bash
+telegram-automations poll list-voters \
+  --poll-link "https://t.me/c/1234567890/42"
+```
+
+The command prints one `@username` per line across all answers in a
+non-anonymous group poll. Voters without a username are skipped. For an open
+poll, the output is a snapshot of votes cast so far.
 
 ## Poll participants without an answer
 
