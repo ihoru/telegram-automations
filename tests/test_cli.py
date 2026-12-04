@@ -1,15 +1,18 @@
 from __future__ import annotations
 
 import unittest
-from contextlib import redirect_stderr
+from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, patch
 
 from telegram_automations.cli import build_parser
 from telegram_automations.commands import (
     all_members,
     check_payments,
     list_non_voters,
+    list_voters,
     list_without_answer,
     remove_non_voters,
 )
@@ -46,6 +49,13 @@ class GroupedParserTests(unittest.TestCase):
             build_parser().parse_args(["members", "all"])
         self.assertEqual(raised.exception.code, 2)
         self.assertIn("--chat", output.getvalue())
+
+    def test_list_voters_requires_poll_link(self) -> None:
+        output = StringIO()
+        with redirect_stderr(output), self.assertRaises(SystemExit) as raised:
+            build_parser().parse_args(["poll", "list-voters"])
+        self.assertEqual(raised.exception.code, 2)
+        self.assertIn("--poll-link", output.getvalue())
 
     def test_config_dir_is_global_and_explicit(self) -> None:
         args = build_parser().parse_args(
@@ -98,3 +108,34 @@ class GroupedParserTests(unittest.TestCase):
             )
         self.assertEqual(raised.exception.code, 2)
         self.assertIn("--since-message", output.getvalue())
+
+
+class ListVotersTests(unittest.IsolatedAsyncioTestCase):
+    async def test_prints_only_usernames_from_the_full_snapshot(self) -> None:
+        args = build_parser().parse_args(
+            ["poll", "list-voters", "--poll-link", "https://t.me/c/1234567890/42"]
+        )
+        runtime = SimpleNamespace(client=object())
+        context = SimpleNamespace(chat=object(), message=SimpleNamespace(id=42))
+        snapshot = SimpleNamespace(
+            voters=(
+                SimpleNamespace(username="alice"),
+                SimpleNamespace(username=None),
+                SimpleNamespace(username="bob"),
+            )
+        )
+        output = StringIO()
+        with (
+            patch.object(
+                list_voters, "load_poll_context", AsyncMock(return_value=context)
+            ) as load,
+            patch.object(
+                list_voters, "fetch_vote_snapshot", AsyncMock(return_value=snapshot)
+            ) as fetch,
+            redirect_stdout(output),
+        ):
+            self.assertEqual(await args.command_handler(args, runtime), 0)
+
+        load.assert_awaited_once_with(runtime.client, -1001234567890, 42)
+        fetch.assert_awaited_once_with(runtime.client, context.chat, 42)
+        self.assertEqual(output.getvalue(), "@alice\n@bob\n")

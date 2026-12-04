@@ -10,6 +10,7 @@ from telegram_automations.commands import (
     check,
     check_payments,
     list_non_voters,
+    list_voters,
     list_without_answer,
     remove_non_voters,
 )
@@ -22,6 +23,7 @@ POLL_COMMANDS = (
         "Compare selected poll voters with payment messages in a forum topic.",
         check_payments,
     ),
+    ("list-voters", "Print usernames of all poll voters.", list_voters),
     (
         "list-without-answer",
         "List poll participants who did not select one exact answer.",
